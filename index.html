@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>登录系统</title>
+<meta name="theme-color" content="#0066ff"/>
+<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoi5a2m5Lmg5a6e6ZmF5YWs5Y+4Iiwic2hvcnRfbmFtZSI6IuaZuuiDveaUvuWkp+i9rCIsInN0YXJ0X3VybCI6Ii4vaW5kZXguaHRtbCIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiNmZmZmZmYiLCJ0aGVtZV9jb2xvciI6IiMwMDY2ZmYifQ=="/>
+<style>
+:root{
+  --page-bg-light:#f0f2f5;--page-bg-dark:#121212;
+  --card-bg-light:#ffffffcc;--card-bg-dark:#1e1e2ecc;
+  --text-light:#111;--text-dark:#f1f1f1;
+  --primary-light:#0066ff;--primary-dark:#4d7fff;
+  --input-bg-light:#0000000d;--input-bg-dark:#ffffff0d;
+  --blur:16px;--radius:12px;--shadow:rgba(0,0,0,.08);
+  --card-width:320px;--card-padding:40px;
+}
+[data-theme="light"]{
+  --page-bg:var(--page-bg-light);--card-bg:var(--card-bg-light);
+  --text:var(--text-light);--primary:var(--primary-light);
+  --input-bg:var(--input-bg-light);
+}
+[data-theme="dark"]{
+  --page-bg:var(--page-bg-dark);--card-bg:var(--card-bg-dark);
+  --text:var(--text-dark);--primary:var(--primary-dark);
+  --input-bg:var(--input-bg-dark);
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+body{display:flex;align-items:center;justify-content:center;height:100vh;background:var(--page-bg);transition:background .3s}
+.toggle{position:absolute;top:16px;right:16px;font-size:24px;cursor:pointer;z-index:9}
+.card{width:var(--card-width);padding:var(--card-padding);border-radius:var(--radius);background:var(--card-bg);backdrop-filter:blur(var(--blur)) saturate(180%);box-shadow:0 8px 32px var(--shadow);color:var(--text)}
+h2{margin:0 0 24px;text-align:center}
+input,select{width:100%;padding:12px;margin:8px 0;border:none;border-radius:8px;background:var(--input-bg);color:var(--text)}
+button{width:100%;padding:12px;margin-top:16px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-size:16px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.link{display:block;margin:8px 0;text-align:center;color:var(--primary);cursor:pointer}
+.slide-track{position:relative;height:40px;border-radius:6px;background:var(--input-bg);margin:12px 0}
+.slide-thumb{position:absolute;top:0;left:0;width:40px;height:40px;border-radius:6px;background:var(--primary);cursor:grab;display:flex;align-items:center;justify-content:center;color:#fff;user-select:none}
+.slide-thumb:active{cursor:grabbing}
+.drawer{position:fixed;inset:0;background:#00000033;display:none;align-items:center;justify-content:center;z-index:10}
+.drawer.open{display:flex}
+.drawer-content{width:min(90vw,800px);height:90vh;background:var(--card-bg);border-radius:var(--radius);backdrop-filter:blur(var(--blur)) saturate(180%);color:var(--text);display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--input-bg)}
+.tab{flex:1;padding:12px;text-align:center;cursor:pointer;background:transparent;color:var(--text);border:none}
+.tab.active{background:var(--primary);color:#fff}
+.tab-content{flex:1;padding:16px;overflow:auto}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{padding:8px;border:1px solid var(--input-bg);text-align:left}
+textarea{width:100%;min-height:200px;background:var(--input-bg);color:var(--text);border:none;border-radius:8px;padding:8px;font-family:monospace}
+@media(max-width:767px){:root{--card-padding:24px}}
+</style>
+</head>
+<body data-theme="light">
+<div class="toggle" title="切换主题">🌓</div>
+
+<!-- ===== 首页 ===== -->
+<div class="card" id="homeCard">
+  <h2>登录系统</h2>
+  <input id="userName" placeholder="用户名"/>
+  <input id="userPwd" type="password" placeholder="密码"/>
+  <div class="slide-track" id="track"><div class="slide-thumb" id="thumb">→</div></div>
+  <button id="loginBtn" disabled>登录</button>
+  <button id="regBtn">注册</button>
+  <button id="forgotBtn">忘记密码</button>
+  <button id="freezeBtn">冻结/解冻</button>
+  <div class="link" id="adminToggle">管理员登录</div>
+</div>
+
+<!-- ===== 弹窗/抽屉 ===== -->
+<!-- 注册 -->
+<div class="drawer" id="regDrawer"><div class="card">
+  <h2>用户注册</h2>
+  <input id="regName" placeholder="用户名"/>
+  <input id="regPwd" type="password" placeholder="密码"/>
+  <input id="regPwd2" type="password" placeholder="确认密码"/>
+  <div id="regAgree"></div>
+  <button id="regSubmitBtn">提交注册</button>
+  <button onclick="closeDrawer('regDrawer')">取消</button>
+</div></div>
+
+<!-- 忘记密码 -->
+<div class="drawer" id="forgotDrawer"><div class="card">
+  <h2>忘记密码</h2>
+  <input id="forgotName" placeholder="用户名"/>
+  <button id="forgotSubmitBtn">提交申请</button>
+  <button onclick="closeDrawer('forgotDrawer')">取消</button>
+</div></div>
+
+<!-- 自助冻结/解冻 -->
+<div class="drawer" id="freezeDrawer"><div class="card">
+  <h2>自助冻结/解冻</h2>
+  <input id="freezeName" placeholder="用户名"/>
+  <div id="freezeAgree"></div>
+  <button id="freezeSubmitBtn">确认</button>
+  <button onclick="closeDrawer('freezeDrawer')">取消</button>
+</div></div>
+
+<!-- 管理员抽屉 -->
+<div class="drawer" id="adminDrawer">
+  <div class="drawer-content">
+    <div class="tabs">
+      <button class="tab active" data-tab="0">待处理</button>
+      <button class="tab" data-tab="1">用户管理</button>
+      <button class="tab" data-tab="2">管理员管理</button>
+      <button class="tab" data-tab="3">日志审计</button>
+      <button class="tab" data-tab="4">协议管理</button>
+      <button onclick="closeDrawer('adminDrawer')">✕</button>
+    </div>
+    <div class="tab-content" id="tab0"><table id="pendingTable"></table></div>
+    <div class="tab-content" id="tab1" style="display:none"><table id="userTable"></table></div>
+    <div class="tab-content" id="tab2" style="display:none">
+      <input id="newAdminName" placeholder="新管理员用户名"/>
+      <select id="newAdminRole"><option>admin</option><option>root</option></select>
+      <button id="addAdminBtn">创建管理员</button>
+      <table id="adminTable"></table>
+    </div>
+    <div class="tab-content" id="tab3" style="display:none">
+      <button id="exportLogBtn">导出 Excel</button>
+      <table id="logTable"></table>
+    </div>
+    <div class="tab-content" id="tab4" style="display:none">
+      <select id="protocolSelect"></select>
+      <input id="protocolTitle" placeholder="协议标题"/>
+      <textarea id="protocolBody" placeholder="协议正文"></textarea>
+      <button id="saveProtocolBtn">保存协议</button>
+      <button id="delProtocolBtn">删除协议</button>
+      <button id="addProtocolBtn">新增协议</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 用户个人中心 ===== -->
+<div class="drawer" id="userCenterDrawer">
+  <div class="card" style="width:360px">
+    <h2>个人中心</h2>
+    <p>当前用户：<b id="curUser"></b></p>
+    <button id="changePwdBtn">修改密码</button>
+    <button onclick="logout()">退出登录</button>
+    <button id="reqDeleteBtn">申请注销账户</button>
+    <button id="revokeDeleteBtn" style="display:none">撤销注销申请</button>
+    <div id="deleteBanner" style="margin-top:12px;color:red;display:none"></div>
+    <button onclick="closeDrawer('userCenterDrawer')">关闭</button>
+  </div>
+</div>
+
+<!-- ===== 修改密码弹窗 ===== -->
+<div class="drawer" id="changePwdDrawer"><div class="card">
+  <h2>修改密码</h2>
+  <input id="oldPwd" type="password" placeholder="当前密码"/>
+  <input id="newPwd" type="password" placeholder="新密码"/>
+  <input id="newPwd2" type="password" placeholder="确认新密码"/>
+  <button id="confirmChangeBtn">确认修改</button>
+  <button onclick="closeDrawer('changePwdDrawer')">取消</button>
+</div></div>
+
+<script>
+/* ========= 统一配置 ========= */
+const CONFIG = {
+  backend:'local',   // 'local' | 'leancloud'
+  leancloud:{appId:'',appKey:'',serverURL:''}
+};
+
+/* ========= IndexedDB 封装 ========= */
+let db;
+(function(){
+  const open = indexedDB.open('loginSystem',1);
+  open.onupgradeneeded = e=>{
+    const d=e.target.result;
+    ['users','requests','protocols','logs'].forEach(t=>{
+      if(!d.objectStoreNames.contains(t)) d.createObjectStore(t,{keyPath:'id'});
+    });
+  };
+  open.onsuccess = ()=>{db=e.target.result; init();};
+})();
+
+/* ========= 工具 ========= */
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2);
+const el = id => document.getElementById(id);
+const hashPwd = (pwd,salt) => {
+  return btoa(pwd+salt); // 演示用，真实环境应使用 PBKDF2
+};
+
+/* ========= 统一 DAO ========= */
+const dao = {
+  getAll(store,cb){
+    const tx=db.transaction(store,'readonly');
+    const req=tx.objectStore(store).getAll();
+    req.onsuccess=()=>cb(req.result||[]);
+  },
+  put(store,obj,cb){
+    const tx=db.transaction(store,'readwrite');
+    tx.objectStore(store).put(obj);
+    tx.oncomplete=cb;
+  },
+  del(store,id,cb){
+    const tx=db.transaction(store,'readwrite');
+    tx.objectStore(store).delete(id);
+    tx.oncomplete=cb;
+  }
+};
+
+/* ========= 初始化 ========= */
+let currentUser=null;
+let adminRole='';
+function init(){
+  /* 主题切换 */
+  el('toggle').onclick = ()=>{
+    document.body.dataset.theme = document.body.dataset.theme==='light'?'dark':'light';
+  };
+  /* 滑块 */
+  let ok=false;
+  const thumb=el('thumb'),track=el('track'),loginBtn=el('loginBtn');
+  thumb.onmousedown = thumb.ontouchstart = function(e){
+    e.preventDefault();
+    if(ok) return;
+    const sx = e.touches?e.touches[0].clientX:e.clientX;
+    const ox = thumb.offsetLeft;
+    function move(e2){
+      let x=(e2.touches?e2.touches[0].clientX:e2.clientX)-sx+ox;
+      x=Math.max(0,Math.min(x,track.offsetWidth-thumb.offsetWidth));
+      thumb.style.left=x+'px';
+    }
+    function end(){
+      document.removeEventListener('mousemove',move);
+      document.removeEventListener('mouseup',end);
+      document.removeEventListener('touchmove',move);
+      document.removeEventListener('touchend',end);
+      if(thumb.offsetLeft>=track.offsetWidth-thumb.offsetWidth-2){
+        ok=true;thumb.style.background='#34c759';thumb.innerHTML='✓';
+        loginBtn.disabled=false;
+      }else{thumb.style.left='0';}
+    }
+    document.addEventListener('mousemove',move);
+    document.addEventListener('mouseup',end);
+    document.addEventListener('touchmove',move);
+    document.addEventListener('touchend',end);
+  };
+  /* 首页按钮 */
+  el('loginBtn').onclick = login;
+  el('regBtn').onclick = ()=>{openDrawer('regDrawer'); renderAgree('regAgree');};
+  el('forgotBtn').onclick = ()=>openDrawer('forgotDrawer');
+  el('freezeBtn').onclick = ()=>{openDrawer('freezeDrawer'); renderAgree('freezeAgree',['freeze']);};
+  el('adminToggle').onclick = ()=>{el('homeCard').style.display='none'; el('adminCard').style.display='block';};
+  /* 管理员登录返回 */
+  el('adminBack').onclick = ()=>{el('homeCard').style.display='block'; el('adminCard').style.display='none';};
+  /* 协议初始化 */
+  dao.getAll('protocols',list=>{
+    if(!list.length){
+      const defaults=[
+        {id:'user',title:'用户协议',body:'请超级管理员编辑'},
+        {id:'privacy',title:'隐私政策',body:'请超级管理员编辑'},
+        {id:'freeze',title:'账户冻结与解冻协议',body:'请超级管理员编辑'}
+      ];
+      defaults.forEach(p=>dao.put('protocols',p,()=>{}));
+    }
+  });
+  /* Service Worker（PWA） */
+  if('serviceWorker' in navigator){
+    const code=`self.addEventListener('install',e=>e.waitUntil(caches.open('login-v1').then(c=>c.addAll(['index.html']))));
+self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`;
+    const blob=new Blob([code],{type:'application/javascript'});
+    navigator.serviceWorker.register(URL.createObjectURL(blob));
+  }
+}
+
+/* ========= 弹窗控制 ========= */
+function openDrawer(id){document.getElementById(id).classList.add('open');}
+function closeDrawer(id){document.getElementById(id).classList.remove('open');}
+
+/* ========= 渲染协议勾选 ========= */
+function renderAgree(containerId,filter){
+  dao.getAll('protocols',list=>{
+    const wrapper=document.getElementById(containerId);
+    wrapper.innerHTML='';
+    if(filter) list=list.filter(p=>filter.includes(p.id));
+    list.forEach(p=>{
+      const label=document.createElement('label');
+      label.style.display='block';label.style.margin='4px 0';
+      label.innerHTML=`<input type="checkbox" id="agree-${p.id}"> 我已阅读并同意《${p.title}》`;
+      wrapper.appendChild(label);
+    });
+  });
+}
+
+/* ========= 用户功能 ========= */
+function login(){
+  const name=el('userName').value.trim();
+  const pwd=el('userPwd').value;
+  if(!name||!pwd) return alert('请输入账号密码');
+  dao.getAll('users',list=>{
+    const user=list.find(u=>u.name===name);
+    if(!user) return alert('用户不存在');
+    if(user.status==='frozen') return alert('账户已冻结');
+    if(user.pwd!==hashPwd(pwd,user.salt)) return alert('密码错误');
+    currentUser=user;
+    openUserCenter();
+    dao.put('logs',{id:uid(),type:'login',name,time:Date.now(),ip:'127.0.0.1'},()=>{});
+  });
+}
+function logout(){
+  currentUser=null;
+  location.reload();
+}
+function openUserCenter(){
+  el('curUser').innerText=currentUser.name;
+  openDrawer('userCenterDrawer');
+  refreshDeleteBanner();
+}
+function refreshDeleteBanner(){
+  const banner=el('deleteBanner'),revoke=el('revokeDeleteBtn');
+  if(currentUser.deleteAt){
+    const left=Math.max(0,currentUser.deleteAt-Date.now());
+    const h=Math.floor(left/3600/1000);
+    banner.style.display='block';
+    banner.innerText=`注销冷静期：${h}小时后自动删除`;
+    revoke.style.display='inline-block';
+  }else{
+    banner.style.display='none';revoke.style.display='none';
+  }
+}
+
+/* 注册 */
+el('regSubmitBtn').onclick = reg;
+function reg(){
+  const name=el('regName').value.trim();
+  const pwd=el('regPwd').value;
+  const pwd2=el('regPwd2').value;
+  if(!name||!pwd) return alert('请完整填写');
+  if(pwd!==pwd2) return alert('两次密码不一致');
+  const agreed=[...document.querySelectorAll('#regAgree input[type=checkbox]')].every(c=>c.checked);
+  if(!agreed) return alert('请勾选全部协议');
+  dao.getAll('users',list=>{
+    if(list.find(u=>u.name===name)) return alert('用户名已存在');
+    const salt=uid();
+    const user={id:uid(),name,pwd:hashPwd(pwd,salt),salt,role:'user',status:'pending',reg:Date.now()};
+    dao.put('users',user,()=>{
+      dao.put('requests',{id:uid(),type:'reg',name,status:'pending',time:Date.now()},()=>{});
+      alert('注册申请已提交'); closeDrawer('regDrawer');
+    });
+  });
+}
+
+/* 忘记密码 */
+el('forgotSubmitBtn').onclick = ()=>{
+  const name=el('forgotName').value.trim();
+  if(!name) return alert('请输入用户名');
+  dao.put('requests',{id:uid(),type:'forgot',name,status:'pending',time:Date.now()},()=>{
+    alert('重置申请已提交'); closeDrawer('forgotDrawer');
+  });
+};
+
+/* 冻结/解冻 */
+el('freezeSubmitBtn').onclick = ()=>{
+  const name=el('freezeName').value.trim();
+  if(!name) return alert('请输入用户名');
+  const agreed=document.querySelector('#freezeDrawer input[type=checkbox]')?.checked;
+  if(!agreed) return alert('请勾选协议');
+  dao.getAll('users',list=>{
+    const user=list.find(u=>u.name===name);
+    if(!user) return alert('用户不存在');
+    if(user.status==='frozen'){
+      if(user.freezeBy==='self'){user.status='active';dao.put('users',user,()=>{alert('已解冻');});}
+      else alert('请联系管理员解冻');
+    }else{user.status='frozen';user.freezeBy='self';dao.put('users',user,()=>{alert('已冻结');});}
+    closeDrawer('freezeDrawer');
+  });
+};
+
+/* 个人中心 */
+el('changePwdBtn').onclick = ()=>openDrawer('changePwdDrawer');
+el('confirmChangeBtn').onclick = changePwd;
+el('reqDeleteBtn').onclick = requestDelete;
+el('revokeDeleteBtn').onclick = revokeDelete;
+function changePwd(){
+  const oldPwd=el('oldPwd').value;
+  const newPwd=el('newPwd').value;
+  const newPwd2=el('newPwd2').value;
+  if(!oldPwd||!newPwd||!newPwd2) return alert('请完整填写');
+  if(newPwd!==newPwd2) return alert('两次密码不一致');
+  if(currentUser.pwd!==hashPwd(oldPwd,currentUser.salt)) return alert('原密码错误');
+  currentUser.pwd=hashPwd(newPwd,currentUser.salt);
+  dao.put('users',currentUser,()=>{
+    alert('密码已修改'); closeDrawer('changePwdDrawer');
+  });
+}
+function requestDelete(){
+  if(!confirm('确定申请注销？72小时后可撤销，10天后永久删除！')) return;
+  currentUser.deleteAt=Date.now()+72*3600*1000;
+  dao.put('users',currentUser,()=>refreshDeleteBanner());
+}
+function revokeDelete(){
+  currentUser.deleteAt=null;
+  dao.put('users',currentUser,()=>refreshDeleteBanner());
+}
+
+/* ========= 管理员功能 ========= */
+el('adminLoginBtn').onclick = adminLogin;
+el('addAdminBtn').onclick = addAdmin;
+el('exportLogBtn').onclick = exportLog;
+el('saveProtocolBtn').onclick = saveProtocol;
+el('delProtocolBtn').onclick = delProtocol;
+el('addProtocolBtn').onclick = addProtocol;
+
+function adminLogin(){
+  const name=el('adminName').value.trim();
+  const pwd=el('adminPwd').value;
+  if(!name||!pwd) return alert('请输入管理员账号密码');
+  dao.getAll('users',list=>{
+    const user=list.find(u=>u.name===name && (u.role==='admin'||u.role==='root'));
+    if(!user) return alert('管理员不存在或权限不足');
+    if(user.pwd!==hashPwd(pwd,user.salt)) return alert('密码错误');
+    adminRole=user.role;
+    openDrawer('adminDrawer');
+    renderPending();renderUsers();renderAdmins();renderLogs();renderProtocols();
+  });
+}
+function renderPending(){
+  dao.getAll('requests',list=>{
+    list=list.filter(r=>r.status==='pending');
+    const rows=list.map(r=>`
+      <tr>
+        <td>${r.name}</td><td>${r.type}</td><td>${new Date(r.time).toLocaleString()}</td>
+        <td>
+          <button onclick="approve('${r.id}')">通过</button>
+          <button onclick="reject('${r.id}')">拒绝</button>
+        </td>
+      </tr>`).join('');
+    el('pendingTable').innerHTML=`<thead><tr><th>用户名</th><th>类型</th><th>时间</th><th>操作</th></tr></thead><tbody>${rows}</tbody>`;
+  });
+}
+function renderUsers(){
+  dao.getAll('users',list=>{
+    const rows=list.filter(u=>u.role==='user').map(u=>`
+      <tr>
+        <td>${u.name}</td><td>${u.status}</td>
+        ${adminRole==='root'?`
+        <td>
+          <button onclick="toggleUser('${u.id}')">${u.status==='active'?'冻结':'解冻'}</button>
+          <button onclick="delUser('${u.id}')">删除</button>
+        </td>`:''}
+      </tr>`).join('');
+    el('userTable').innerHTML=`<thead><tr><th>用户名</th><th>状态</th>${adminRole==='root'?'<th>操作</th>':''}</tr></thead><tbody>${rows}</tbody>`;
+  });
+}
+function renderAdmins(){
+  dao.getAll('users',list=>{
+    const rows=list.filter(u=>u.role==='admin'||u.role==='root').map(u=>`
+      <tr>
+        <td>${u.name}</td><td>${u.role}</td>
+        ${adminRole==='root'?`
+        <td>
+          <select onchange="changeRole('${u.id}',this.value)">
+            <option ${u.role==='admin'?'selected':''}>admin</option>
+            <option ${u.role==='root'?'selected':''}>root</option>
+          </select>
+          <button onclick="delUser('${u.id}')">删除</button>
+        </td>`:''}
+      </tr>`).join('');
+    el('adminTable').innerHTML=`<thead><tr><th>用户名</th><th>角色</th>${adminRole==='root'?'<th>操作</th>':''}</tr></thead><tbody>${rows}</tbody>`;
+  });
+}
+function renderLogs(){
+  dao.getAll('logs',list=>{
+    const rows=list.map(l=>`<tr><td>${l.type}</td><td>${l.name}</td><td>${new Date(l.time).toLocaleString()}</td><td>${l.ip}</td></tr>`).join('');
+    el('logTable').innerHTML=`<thead><tr><th>类型</th><th>用户</th><th>时间</th><th>IP</th></tr></thead><tbody>${rows}</tbody>`;
+  });
+}
+function renderProtocols(){
+  dao.getAll('protocols',list=>{
+    const sel=el('protocolSelect');
+    sel.innerHTML=list.map(p=>`<option value="${p.id}">${p.title}</option>`).join('');
+    if(list.length) loadProtocol();
+  });
+}
+function loadProtocol(){
+  const id=el('protocolSelect').value;
+  dao.getAll('protocols',list=>{
+    const p=list.find(p=>p.id===id);
+    if(p){el('protocolTitle').value=p.title;el('protocolBody').value=p.body;}
+  });
+}
+function approve(id){
+  dao.getAll('requests',list=>{
+    const req=list.find(r=>r.id===id);
+    req.status='approved';
+    dao.put('requests',req,()=>{
+      if(req.type==='reg'){
+        dao.getAll('users',ul=>{
+          const u=ul.find(u=>u.name===req.name);
+          u.status='active';
+          dao.put('users',u,()=>{renderUsers();});
+        });
+      }
+      renderPending();
+    });
+  });
+}
+function reject(id){
+  dao.getAll('requests',list=>{
+    const req=list.find(r=>r.id===id);
+    req.status='rejected';
+    dao.put('requests',req,()=>renderPending());
+  });
+}
+function toggleUser(id){
+  dao.getAll('users',list=>{
+    const u=list.find(u=>u.id===id);
+    u.status=u.status==='active'?'frozen':'active';
+    u.freezeBy='admin';
+    dao.put('users',u,()=>renderUsers());
+  });
+}
+function delUser(id){
+  if(!confirm('确定删除？'))return;
+  dao.delete('users',id,()=>{renderUsers();renderAdmins();});
+}
+function changeRole(id,role){
+  dao.getAll('users',list=>{
+    const u=list.find(u=>u.id===id);
+    u.role=role;
+    dao.put('users',u,()=>renderAdmins());
+  });
+}
+function addAdmin(){
+  const name=el('newAdminName').value.trim();
+  const role=el('newAdminRole').value;
+  if(!name) return alert('请输入用户名');
+  dao.getAll('users',list=>{
+    if(list.find(u=>u.name===name)) return alert('用户名已存在');
+    const salt=uid();
+    const user={id:uid(),name,pwd:hashPwd('admin123',salt),salt,role,status:'active',reg:Date.now()};
+    dao.put('users',user,()=>{el('newAdminName').value='';renderAdmins();});
+  });
+}
+function saveProtocol(){
+  const id=el('protocolSelect').value;
+  const title=el('protocolTitle').value.trim();
+  const body=el('protocolBody').value.trim();
+  if(!title||!body) return alert('请完整填写');
+  dao.put('protocols',{id,title,body},()=>renderProtocols());
+}
+function delProtocol(){
+  const id=el('protocolSelect').value;
+  if(!confirm('确定删除？'))return;
+  dao.delete('protocols',id,()=>renderProtocols());
+}
+function addProtocol(){
+  const id=uid();
+  const title='新协议'+id.slice(-4);
+  const body='请在此处填写协议正文';
+  dao.put('protocols',{id,title,body},()=>renderProtocols());
+}
+function exportLog(){
+  dao.getAll('logs',list=>{
+    const csv='data:text/csv;charset=utf-8,'+list.map(l=>[l.type,l.name,new Date(l.time).toISOString(),l.ip].join(',')).join('\n');
+    const a=document.createElement('a');a.href=encodeURI(csv);a.download='logs.csv';a.click();
+  });
+}
+
+/* ========= 标签页切换 ========= */
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.onclick = ()=>{
+    const idx=btn.dataset.tab;
+    if(idx!==undefined){
+      [...document.querySelectorAll('.tab')].forEach((t,i)=>t.classList.toggle('active',i==idx));
+      [...document.querySelectorAll('.tab-content')].forEach((c,i)=>c.style.display=i==idx?'block':'none');
+    }
+  };
+});
+</script>
+
+<!-- ===== 管理员登录卡片（隐藏/显示切换） ===== -->
+<div class="card" id="adminCard" style="display:none;width:360px">
+  <h2>管理员登录</h2>
+  <input id="adminName" placeholder="管理员用户名"/>
+  <input id="adminPwd" type="password" placeholder="密码"/>
+  <button id="adminLoginBtn">登录</button>
+  <button id="adminBack">返回</button>
+</div>
+
+</body>
+</html>
